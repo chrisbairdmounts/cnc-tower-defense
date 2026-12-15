@@ -142,6 +142,13 @@ body.phone #sel.show{display:flex}
 body.phone #sel.top{bottom:auto;top:44px}
 body.phone #sel .acts .btn{min-height:44px;font-size:12px}
 body.phone #sel .acts .btn.sq{flex:0 0 52px}
+body.phone #sel.pill,body.phone.land #sel.pill{left:0;top:0;right:auto;bottom:auto;width:auto;z-index:7;padding:3px 4px 4px;gap:1px;border-radius:12px;flex-direction:column;align-items:stretch;background:linear-gradient(rgba(34,41,48,.94),rgba(20,24,28,.94));box-shadow:0 2px 8px rgba(0,0,0,.75),inset 1px 1px 0 rgba(255,255,255,.14)}
+body.phone #sel.pill .cap{font:700 9px/12px ui-monospace,Menlo,monospace;letter-spacing:.6px;text-transform:uppercase;text-align:center;color:#aab9c5;white-space:nowrap;padding:0 4px}
+body.phone #sel.pill .cap.bad{color:#ff7a5a}body.phone #sel.pill .cap b{color:#ffc933}
+body.phone #sel.pill .acts{margin:0;gap:4px;justify-content:center}
+body.phone #sel.pill .acts .btn,body.phone #sel.pill .acts .btn.sq{flex:0 0 auto;min-height:44px;height:44px;min-width:44px;padding:0 12px;font-size:12px;letter-spacing:.4px;border-radius:9px;white-space:nowrap}
+body.phone #sel.pill .acts .btn.sq{width:44px;padding:0;font-size:15px}
+
 body.phone #log{display:none;position:absolute;left:6px;right:6px;top:44px;z-index:6;max-height:140px;font-size:11px;background:rgba(5,10,7,.94)}
 body.phone.logopen #log{display:flex}
 body.phone .ov{position:absolute;left:0;top:0;right:0;bottom:0;width:auto;height:auto;padding:12px 12px;gap:8px;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;justify-content:flex-start;-webkit-overflow-scrolling:touch}
@@ -1821,13 +1828,17 @@ function updateUI(dt){
 let selKey='';
 function renderSel(){
  const el=$('sel'),b=S.sel;
- let html,showC=!PH;
- if(S.selF){
+ let html,showC=!PH,pill=false;
+ if(S.selF&&PH){
+  const f=S.selF,pr=featPrice(f),poor=S.credits<pr;showC=true;pill=true;
+  html='<div class="cap'+(poor?' bad':'')+'">'+FEAT_INFO[f.type]+(poor?' &middot; need $'+pr:'')+'</div><div class="acts"><button class="btn'+(poor?' poor':'')+'" data-a="clear">&#10003; CLEAR $'+pr+'</button><button class="btn sq" data-a="fclose">&#10005;</button></div>';
+ }else if(S.selF){
   const f=S.selF,pr=featPrice(f),poor=S.credits<pr;showC=true;
   html='<div class="row"><span class="nm">'+FEAT_INFO[f.type]+'</span><span style="color:'+(poor?'#ff7a5a':'#ffc933')+'">$'+pr+'</span></div><div class="stats">Obstacle &mdash; blocks building here.<br>Demolish it to make the ground buildable.'+(PH?'<br>Tap it again to confirm.':'')+'</div><div class="acts"><button class="btn'+(poor?' poor':'')+'" data-a="clear">'+(PH?'&#10003; CLEAR $'+pr:'Clear $'+pr+' [C]')+'</button>'+(PH?'<button class="btn sq" data-a="fclose">&#10005;</button>':'')+'</div>';
  }else if(PH&&S.placing){
-  const d=BDEF[S.placing],pe=S.pend,okp=pe&&canPlace(S.placing,pe.c,pe.r);
-  html='<div class="row"><span class="nm">'+d.name+'</span><span style="color:#ffc933">$'+d.cost+'</span></div><div class="stats">'+(!pe?'Tap the map to aim the tower.':okp?'Tap the same spot again or press &#10003; to build.':'<span style="color:#ff7a5a">Cannot build there.</span> Tap another spot.')+'</div><div class="acts"><button class="btn'+(okp?'':' dis')+'" data-a="ok">&#10003; BUILD</button><button class="btn sq" data-a="cancel">&#10005;</button></div>';showC=true;
+  const d=BDEF[S.placing],pe=S.pend,okp=pe&&canPlace(S.placing,pe.c,pe.r);pill=true;
+  html=!pe?'<div class="cap">Tap the map to aim &middot; <b>$'+d.cost+'</b></div><div class="acts"><button class="btn sq" data-a="cancel">&#10005;</button></div>':'<div class="cap'+(okp?'':' bad')+'">'+(okp?d.name+' &middot; <b>$'+d.cost+'</b>':'Cannot build here')+'</div><div class="acts"><button class="btn'+(okp?'':' dis')+'" data-a="ok">&#10003; BUILD</button><button class="btn sq" data-a="cancel">&#10005;</button></div>';
+  if(0)html='<div class="row"><span class="nm">'+d.name+'</span><span style="color:#ffc933">$'+d.cost+'</span></div><div class="stats">'+(!pe?'Tap the map to aim the tower.':okp?'Tap the same spot again or press &#10003; to build.':'<span style="color:#ff7a5a">Cannot build there.</span> Tap another spot.')+'</div><div class="acts"><button class="btn'+(okp?'':' dis')+'" data-a="ok">&#10003; BUILD</button><button class="btn sq" data-a="cancel">&#10005;</button></div>';showC=true;if(!pe){showC=false;pill=false}
  }else if(!b){
   html='<div class="lbl">TOWER INFO</div><div class="stats">'+(S.placing?'Placing <b>'+BDEF[S.placing].name+'</b> ($'+BDEF[S.placing].cost+')<br>Click a tile to build.<br>Right-click / Esc to cancel.':'Pick a tower (1-4), then click<br>a tile to build it instantly.<br>Towers cannot be destroyed and<br>earn rank chevrons from kills.<br>Click rocks, ruins &amp; wrecks<br>to clear them for $25-75.')+'</div>';
  }else if(b.k==='cy'){showC=true;
@@ -1842,10 +1853,23 @@ function renderSel(){
    '<div class="acts"><button class="btn" data-a="sell">'+(armed?'CONFIRM SELL?':'Sell +$'+sellValue(b)+(PH?'':' [S]'))+'</button>'+(PH?'<button class="btn sq" data-a="close">&#10005;</button>':'')+'</div>';
  }
  if(selKey!==html){selKey=html;el.innerHTML=html}
- el.classList.toggle('show',showC);
+ el.classList.toggle('show',showC);el.classList.toggle('pill',pill);if(!pill&&el.style.left){el.style.left='';el.style.top='';pillK=''}
  if(PH&&showC){let ax=null;if(S.selF){ax=[(S.selF.c+S.selF.w/2)*TS,(S.selF.r+S.selF.h/2)*TS]}else if(S.placing&&S.pend){const d=BDEF[S.placing];ax=[(S.pend.c+d.w/2)*TS,(S.pend.r+d.h/2)*TS]}else if(b)ax=[b.x,b.y];
-  if(ax){const v=view,sy=v.oy+v.z*(ax[0]*Math.sin(v.rot)+ax[1]*Math.cos(v.rot));el.classList.toggle('top',sy>CH*.5)}}
+  if(ax){const v=view,sy=v.oy+v.z*(ax[0]*Math.sin(v.rot)+ax[1]*Math.cos(v.rot));el.classList.toggle('top',!pill&&sy>CH*.5)}}
+ placePill()
 }
+let pillK='';
+function placePill(){const el=$('sel');if(!PH||!el.classList.contains('pill')||!el.classList.contains('show'))return;
+ const st=$('stage'),sw=st.clientWidth,sh=st.clientHeight,kx=sw/CW,ky=sh/CH,pw=el.offsetWidth,ph=el.offsetHeight;if(!pw||!ph)return;
+ let bx=null;if(S.selF)bx=[S.selF.c*TS,S.selF.r*TS,(S.selF.c+S.selF.w)*TS,(S.selF.r+S.selF.h)*TS];else if(S.placing&&S.pend){const d=BDEF[S.placing];bx=[S.pend.c*TS,S.pend.r*TS,(S.pend.c+d.w)*TS,(S.pend.r+d.h)*TS]}
+ let L,T;const M=4;
+ if(!bx){L=(sw-pw)/2;T=sh-ph-8}else{const v=view,co=Math.cos(v.rot),si=Math.sin(v.rot);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const [wx,wy] of [[bx[0],bx[1]],[bx[2],bx[1]],[bx[0],bx[3]],[bx[2],bx[3]]]){const x=(v.ox+v.z*(wx*co-wy*si))*kx,y=(v.oy+v.z*(wx*si+wy*co))*ky;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,G=8;L=cx-pw/2;T=y1+G;
+  if(T+ph>sh-M){T=y0-G-ph;if(T<M){T=cy-ph/2;L=(x1+G+pw<=sw-M)?x1+G:x0-G-pw}}}
+ L=Math.round(Math.max(M,Math.min(sw-pw-M,L)));T=Math.round(Math.max(M,Math.min(sh-ph-M,T)));
+ const key=L+','+T;if(key!==pillK){pillK=key;el.style.left=L+'px';el.style.top=T+'px'}}
+
 $('sel').addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;initAudio();const act=a.dataset.a;
  if(act==='clear')clearSel();else if(act==='fclose')S.selF=null;else if(act==='sell')sellSel();else if(act==='close'){S.sel=null;S.sellArm=0}else if(act==='ok')confirmPend();else if(act==='cancel'){S.placing=null;S.pend=null}
  S.selDirty=true});
@@ -2150,7 +2174,7 @@ function frame(now){
   if(S.state==='lost'){ if(S.endT>2.6&&!$('overfail').classList.contains('show')){$('failstats').innerHTML='The enemy broke through on <b>wave '+S.wave+'</b> of '+TOTAL_WAVES+'.<br>Enemy units destroyed: <b>'+S.kills+'</b> &nbsp; Credits earned: <b>$'+S.earned+'</b>';$('overfail').classList.add('show')} }
   if(S.state==='won'&&S.endT>1.2&&!$('overwin').classList.contains('show')){$('winstats').innerHTML='All '+TOTAL_WAVES+' waves repelled in '+mmss(S.clock)+'.<br>Enemy units destroyed: <b>'+S.kills+'</b> &nbsp; Base integrity: <b>'+Math.round(S.base.hp/S.base.maxHp*100)+'%</b> &nbsp; Credits earned: <b>$'+S.earned+'</b>';$('overwin').classList.add('show')}
  }else if(S.paused){}
- stepView(raw);updateUI(raw);render();
+ stepView(raw);updateUI(raw);placePill();render();
  S.rt=(S.rt||0)-raw;if(S.rt<=0){S.rt=.1;renderRadar()}
  requestAnimationFrame(frame);
 }
