@@ -185,7 +185,7 @@ body.phone .ov .btn{min-height:46px;font-size:14px;padding:10px 22px;flex:none}
 #bmenu .bmp.poor{opacity:.55}#bmenu .bmp.poor span{color:#ff7a5a}
 body.phone #bmenu{left:6px;right:6px;width:auto;transform:none;bottom:6px}
 body.phone.land #bmenu{width:min(560px,calc(100% - 12px));right:auto}
-body.phone.land #bmenu .bmpick{grid-template-columns:repeat(7,1fr)}
+body.phone.land #bmenu .bmpick{grid-template-columns:repeat(8,1fr)}
 #btnrepair.on{background:linear-gradient(#2c8a4a,#1b5a30);color:#eaffef}
 #wdirrow b{color:#ff8a70;letter-spacing:1px;font-size:11px}
 body.phone #wdirrow .lbl{display:none}
@@ -2584,7 +2584,7 @@ function toggleRepair(){
  S.repair=true;eva('Repair crews deployed','good',0);sfx('click',0);
 }
 function buyMount(slot,k){
- if(S.state!=='play'||!BDEF[k]||BDEF[k].unit||slot<0||slot>3||S.base.mounts[slot])return null;
+ if(S.state!=='play'||!BDEF[k]||slot<0||slot>3||S.base.mounts[slot])return null;
  const d=BDEF[k],pr=mountPrice(k);
  if(S.credits<pr){eva('Insufficient funds','warn',1200);sfx('error',200);flashCredits('dn');return null}
  S.credits-=pr;S.spent+=pr;flashCredits('dn');
@@ -2609,6 +2609,7 @@ function drawHardpoint(g,x,y,hl){
  g.restore();
 }
 function drawMount(g,b){
+ if(b.k==='sn'){g.save();g.translate(b.x,b.y);g.scale(.82,.82);drawBuildingSprite(g,'sn',0,0,{ang:b.ang,recoil:b.recoil*3,rank:b.rank,t:b.t});g.restore();if(b.promo>0){const a=clamp(b.promo/1.2,0,1);g.save();g.globalCompositeOperation='lighter';g.strokeStyle='rgba(255,215,80,'+a+')';g.lineWidth=2;g.beginPath();g.arc(b.x,b.y,8+(1-a)*18,0,7);g.stroke();g.restore()}return}
  g.save();g.translate(b.x,b.y);g.scale(.64,.64);
  drawBuildingSprite(g,b.k,0,0,{ang:b.ang,recoil:b.recoil*3,rank:b.rank,t:b.t,fire:b.flare>0?1:0,flash:b.flash>0&&b.k==='ts'?b.flash:0});
  g.restore();
@@ -2628,7 +2629,7 @@ function renderBMenu(){
  for(let i=0;i<4;i++){const m=mt[i];h+='<button class="bms'+(sl===i?' sel':'')+(m?' full':'')+'" data-bm="slot:'+i+'">'+(m?'<img src="'+ICON[m.k]+'"><span>'+(m.rank?'&#9660;'.repeat(m.rank):'&nbsp;')+'</span>':'<i>+</i><span>EMPTY</span>')+'</button>'}
  h+='</div>';
  if(sl<0)h+='<div class="bmt">Tap a hardpoint to mount a turret.</div>';
- else if(!mt[sl]){h+='<div class="bmt">Hardpoint '+(sl+1)+': mount any tower for 1.5&times; its price. It fires from the base and ranks up.</div><div class="bmpick">';for(const k of ORDER){if(BDEF[k].unit)continue;const pr=mountPrice(k);h+='<button class="bmp" data-pr="'+pr+'" data-bm="buy:'+sl+':'+k+'"><img src="'+ICON[k]+'"><b>'+BDEF[k].short+'</b><span>$'+pr+'</span></button>'}h+='</div>'}
+ else if(!mt[sl]){h+='<div class="bmt">Hardpoint '+(sl+1)+': mount any tower or a sniper for 1.5&times; its price. It fires from the base and ranks up.</div><div class="bmpick">';for(const k of ORDER){const pr=mountPrice(k);h+='<button class="bmp" data-pr="'+pr+'" data-bm="buy:'+sl+':'+k+'"><img src="'+ICON[k]+'"><b>'+BDEF[k].short+'</b><span>$'+pr+'</span></button>'}h+='</div>'}
  else{const m=mt[sl];h+='<div class="bmt"><b>'+m.d.name+'</b> &middot; '+RANK_NAMES[m.rank]+' &middot; kills '+m.kills+'<br>'+tgtText(m.d)+'</div><div class="bmh"><button class="btn" data-bm="sell:'+sl+'">SELL +$'+sellValue(m)+'</button></div>'}
  if(bmKey!==h){bmKey=h;$('bmbody').innerHTML=h}
  for(const x of $('bmbody').querySelectorAll('.bmp'))x.classList.toggle('poor',S.credits<+x.dataset.pr);
