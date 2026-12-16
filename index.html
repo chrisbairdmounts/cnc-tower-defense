@@ -2411,7 +2411,7 @@ function drawMount(g,b){
 }
 let bmKey='',bmLast=null;
 function renderBMenu(){
- const el=$('bmenu'),open=S.sel===S.base&&S.state==='play';
+ const el=$('bmenu'),open=S.sel===S.base&&S.state==='play';if(open&&!el.classList.contains('show'))bmOpenedAt=performance.now();
  if(!open){if(bmLast){bmLast=null;S.bslot=null}if(el.classList.contains('show'))el.classList.remove('show');return}
  const b=S.base,mt=b.mounts;
  if(bmLast!==b){bmLast=b;const fe=mt.findIndex(m=>!m);S.bslot=fe<0?0:fe;bmKey='';el.innerHTML='';}
@@ -2429,8 +2429,10 @@ function renderBMenu(){
  for(const x of $('bmbody').querySelectorAll('.bmp'))x.classList.toggle('poor',S.credits<+x.dataset.pr);
  el.classList.add('show');
 }
-$('bmenu').addEventListener('click',e=>{const a=e.target.closest('[data-bm]');if(!a)return;initAudio();const q=a.dataset.bm.split(':');
- if(q[0]==='close'){S.sel=null}else if(q[0]==='rep')toggleRepair();else if(q[0]==='slot'){S.bslot=+q[1];bmKey=''}else if(q[0]==='buy'){buyMount(+q[1],q[2]);bmKey=''}else if(q[0]==='sell'){sellMount(+q[1]);bmKey=''}
+let bmPtrDown=false,bmOpenedAt=-1e9;
+$('bmenu').addEventListener('pointerdown',()=>{bmPtrDown=true});
+$('bmenu').addEventListener('click',e=>{const ghost=!bmPtrDown&&performance.now()-bmOpenedAt<700;bmPtrDown=false;if(ghost)return;const a=e.target.closest('[data-bm]');if(!a)return;initAudio();const q=a.dataset.bm.split(':');
+ if(q[0]==='close'){S.sel=null}else if(q[0]==='rep')toggleRepair();else if(q[0]==='slot'){S.bslot=+q[1];bmKey=''}else if(q[0]==='buy'){if(buyMount(+q[1],q[2])){S.sel=null;S.bslot=null;fitView(true)}bmKey=''}else if(q[0]==='sell'){sellMount(+q[1]);bmKey=''}
  S.selDirty=true});
 /* ======================= FIGHTER SWARM ======================= */
 function launchSwarm(){
