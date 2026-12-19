@@ -532,7 +532,7 @@ const EDEF={
  apc:{name:'APC',hp:300,spd:1.35,armor:'light',bounty:24,dps:5,range:2.4,rof:.3,r:12,stop:.8},
  tnk:{name:'Heavy Tank',hp:520,spd:.95,armor:'heavy',bounty:40,dps:30,range:3.7,rof:1.1,r:13,stop:1.8},
  mam:{name:'Mammoth Tank',hp:4200,spd:.55,armor:'heavy',bounty:450,dps:80,range:5.2,rof:.9,r:20,stop:3.6,boss:true},
- hov:{name:'Hover Dreadnought',hp:14000,spd:.24,armor:'super',bounty:1500,dps:70,range:5.6,rof:.8,r:34,stop:4.6,boss:true,hov:true},
+ hov:{name:'Hover Dreadnought',hp:28000,spd:.24,armor:'super',bounty:1500,dps:70,range:5.6,rof:.8,r:34,stop:4.6,boss:true,hov:true},
  marv:{name:'MARV Crawler',hp:6000,spd:.42,armor:'super',bounty:900,dps:95,range:5.8,rof:1.0,r:30,stop:4.2,boss:true},
  para:{name:'Paratrooper',hp:45,spd:1.6,armor:'inf',bounty:9,dps:2.5,range:2.0,rof:.6,r:5,stop:0,para:true},
  kir:{name:'Kirov Airship',hp:6000,spd:26,armor:'air',bounty:900,r:36,air:true,boss:true,bomb:45},
@@ -588,7 +588,7 @@ ARMOR.sam={inf:0,light:0,heavy:0,air:1};ARMOR.sn={inf:1.6,light:.2,heavy:.06,air
 // aircraft arrive in waves from 10 onward
 const AIR={10:[['jet',2]],11:[['jet',2]],12:[['jet',3]],13:[['jet',3]],14:[['jet',3],['bmb',1]],15:[['jet',4]],16:[['jet',4],['bmb',1]],17:[['jet',5]],18:[['jet',5],['bmb',1]],19:[['jet',6]],20:[['jet',4],['bmb',2]],21:[['jet',6]],22:[['jet',6],['bmb',2]],23:[['jet',8]],24:[['jet',6],['bmb',2]],25:[['jet',8],['bmb',3]],26:[['jet',8]],27:[['jet',10],['bmb',3]],28:[['jet',8],['bmb',3]],29:[['jet',10]],30:[['jet',8],['bmb',4]],31:[['jet',12]],32:[['jet',10],['bmb',4]],33:[['jet',12],['bmb',3]],34:[['jet',12],['bmb',4]],35:[['jet',14]],36:[['jet',12],['bmb',5]],37:[['jet',14],['bmb',4]],38:[['jet',14],['bmb',5]],39:[['jet',12],['bmb',4]],40:[['jet',18],['bmb',7]]};
 for(const w in AIR)WAVES[w-1]=WAVES[w-1].concat(AIR[w]);
-const BOSSW={10:[['mam',1]],15:[['kir',1]],20:[['marv',1]],25:[['mam',2],['kir',1]],30:[['marv',1],['mam',3]],35:[['kir',2],['marv',1]],40:[['hov',1],['mam',2],['kir',2]]};
+const BOSSW={10:[['mam',1]],15:[['kir',1]],20:[['marv',1]],25:[['mam',2],['kir',1]],30:[['marv',1],['mam',3]],35:[['kir',2],['marv',1]],40:[['hov',2],['mam',2],['kir',2]]};
 for(let i=0;i<WAVES.length;i++){WAVES[i]=WAVES[i].filter(g=>g[0]!=='mam');if(BOSSW[i+1])WAVES[i]=BOSSW[i+1].concat(WAVES[i])}
 function genWaveDirs(seed){
  const R=mulberry((seed^0x51ed270b)>>>0),out=[];let last='A';
@@ -2215,7 +2215,8 @@ function startWave(early){
  comp.forEach(g=>{
   const cmp=Math.min(1,Math.max(.45,16/(g[1]*(w>4?TUNE.cnt:1))));
   for(let i=0,nn=Math.round(g[1]*(w>4?TUNE.cnt:1));i<nn;i++){
-   const lane=S.wdirs[w-1][(li++)%S.wdirs[w-1].length];
+   let lane=S.wdirs[w-1][(li++)%S.wdirs[w-1].length];
+   if(g[0]==='hov')lane=i%2===0?'A':'B'; // v10: one Hover Dreadnought per road
    items.push({t:S.time+(SPAWN_DELAY[g[0]]||0)*(w<3?.3:1)+i*SPAWN_INT[g[0]]*(w<3?1.3:1)*cmp,k:g[0],lane,hm:hpMulFor(g[0],w,bm,hm),bm,wv:w,dir:lane});
   }
  });
@@ -2870,7 +2871,9 @@ function bossStatus(){
  let n=0,hp=0,mx=0,nm='';
  for(const e of S.enemies)if(e.d.boss&&!e.dead){n++;hp+=Math.max(0,e.hp);mx+=e.maxHp;nm=e.d.name}
  for(const p of S.planes)if(p.d.boss&&!p.dead&&!p.crash){n++;hp+=Math.max(0,p.hp);mx+=p.maxHp;nm=p.d.name}
- return {n,f:mx?hp/mx:0,name:n>1?'BOSSES x'+n:nm.toUpperCase()};
+ let hv=0;for(const e of S.enemies)if(e.k==='hov'&&!e.dead)hv++;
+ const name=hv>1?(hv===n?'HOVER DREADNOUGHT x'+hv:'HOVER DREADNOUGHT x'+hv+' + BOSSES'):n>1?'BOSSES x'+n:nm.toUpperCase();
+ return {n,f:mx?hp/mx:0,name};
 }
 /* ======================= SPECIAL WEAPONS ======================= */
 const SPECIAL={moab:{name:'MOAB',short:'MOAB',unlock:5,key:'q',rad:4.6,ready:'MOAB ready'},ion:{name:'Ion Cannon',short:'ION',unlock:15,key:'e',rad:2.7,ready:'Ion cannon ready'},swarm:{name:'Fighter Swarm',short:'JETS',unlock:10,key:'w',tap:true,ready:'Fighters ready'}};
@@ -3539,7 +3542,7 @@ function startVictory(){
  fanfare();
  const B=S.base;
  for(let i=0;i<70;i++)S.vic.conf.push({x:B.x+(rnd()-.5)*120,y:B.y+(rnd()-.5)*90-20,vx:(rnd()-.5)*60,vy:-40-rnd()*90,rot:rnd()*6.28,vr:(rnd()-.5)*10,c:FWCOL[(rnd()*FWCOL.length)|0],w:3+rnd()*3,h:5+rnd()*4,life:3+rnd()*2});
- for(let i=0;i<5;i++)S.vic.jets.push({d:-i*46-40,lane:i,c:['#ff4d4d','#ffffff','#4d8dff','#ffd23a','#4dff88'][i],tr:[]});
+ for(let i=0;i<3;i++)S.vic.jets.push({d:-i*(PH?330:380)-60,lane:i,c:['#ff4d4d','#ffffff','#4d8dff','#ffd23a','#4dff88'][i],tr:[]});
 }
 function visRect(){
  // visible world rect (approx) from the four screen corners
@@ -3577,12 +3580,62 @@ function updateVictory(dt){
   }else{f.life-=dt;if(f.life<=0)V.fw.splice(i,1)}
  }
  // jets fly across the visible area, left to right in screen terms -> along screen x
- for(const j of V.jets){j.d+=150*dt;const span=Math.max(CW,CH)+260;if(j.d>span){j.d=-span*.2-rnd()*200;j.tr.length=0}}
+ for(const j of V.jets){j.d+=150*dt;const span=Math.max(CW,CH)+260;if(j.d>span+150){j.d-=span+150+(PH?330:380)*V.jets.length;j.tr.length=0}} // v10: keep B-2s evenly spaced
  for(const q of V.conf){q.life-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=70*dt;q.vx*=Math.max(0,1-.8*dt);q.rot+=q.vr*dt}
  V.conf=V.conf.filter(q=>q.life>0);
  if(rnd()<dt*6){const B=S.base;V.conf.push({x:B.x+(rnd()-.5)*160,y:B.y-60-rnd()*40,vx:(rnd()-.5)*40,vy:10+rnd()*30,rot:rnd()*6.28,vr:(rnd()-.5)*10,c:FWCOL[(rnd()*FWCOL.length)|0],w:3+rnd()*3,h:5+rnd()*4,life:3.5})}
 }
 function scrToWorld(sx,sy){const v=view,c=Math.cos(v.rot),s=Math.sin(v.rot);const dx=(sx-v.ox)/v.z,dy=(sy-v.oy)/v.z;return [dx*c+dy*s,-dx*s+dy*c]}
+/* ---- v10: B-2 Spirit stealth bomber for the victory flyover ---- */
+const B2_OUT=[[30,0],[27.5,-3],[24,-6],[-9,-46],[-13,-47],[-11,-40],[-16,-33],[-12,-27],[-18,-20],[-13,-13],[-19,-6],[-15,0],[-19,6],[-13,13],[-18,20],[-12,27],[-16,33],[-11,40],[-13,47],[-9,46],[24,6],[27.5,3]];
+function b2Path(g,pts){g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0],pts[i][1]);g.closePath()}
+function drawB2(g,K,j,T){
+ const sc=(PH?2.15:2.35)*K;
+ // offset drop shadow on the ground (world-down offset so it reads as height)
+ g.save();g.translate(9*K,13*K);g.scale(sc,sc);g.globalAlpha=.32;g.fillStyle='#000';b2Path(g,B2_OUT);g.fill();g.restore();
+ g.save();g.scale(sc,sc);g.lineJoin='round';g.lineCap='round';
+ // matte charcoal body
+ const grd=g.createLinearGradient(0,-46,0,46);grd.addColorStop(0,'#2b2f36');grd.addColorStop(.45,'#23262c');grd.addColorStop(.55,'#1d2025');grd.addColorStop(1,'#2a2e34');
+ g.fillStyle=grd;g.strokeStyle='#0b0d10';g.lineWidth=.9;b2Path(g,B2_OUT);g.fill();g.stroke();
+ // crisp panel highlights: leading-edge strips and panel seams
+ g.save();b2Path(g,B2_OUT);g.clip();
+ g.strokeStyle='rgba(150,160,172,.55)';g.lineWidth=.8;
+ g.beginPath();g.moveTo(28,-1.2);g.lineTo(-9.5,-44.5);g.moveTo(28,1.2);g.lineTo(-9.5,44.5);g.stroke();
+ g.strokeStyle='rgba(120,130,142,.32)';g.lineWidth=.6;
+ for(const sg of [-1,1]){
+  g.beginPath();g.moveTo(20,sg*3);g.lineTo(-6,sg*38);g.stroke();               // outer wing panel seam
+  g.beginPath();g.moveTo(6,sg*12);g.lineTo(0,sg*20);g.lineTo(-8,sg*17);g.stroke(); // engine bay outline
+  g.beginPath();g.moveTo(-4,sg*24);g.lineTo(-9,sg*30);g.stroke();
+ }
+ g.beginPath();g.moveTo(-2,-12);g.lineTo(-2,12);g.stroke();
+ // central fuselage / nose bulge highlight
+ const bg=g.createRadialGradient(9,0,1,9,0,16);bg.addColorStop(0,'rgba(120,130,142,.45)');bg.addColorStop(1,'rgba(120,130,142,0)');
+ g.fillStyle=bg;g.beginPath();g.ellipse(7,0,17,7.5,0,0,7);g.fill();
+ g.strokeStyle='rgba(140,150,162,.35)';g.beginPath();g.ellipse(7,0,16,7,0,0,7);g.stroke();
+ // recessed dorsal intakes
+ for(const sg of [-1,1]){
+  g.fillStyle='#0a0b0d';g.beginPath();g.moveTo(4,sg*12.5);g.lineTo(-3,sg*15.5);g.lineTo(-4.5,sg*20);g.lineTo(2.5,sg*17);g.closePath();g.fill();
+  g.strokeStyle='rgba(150,160,170,.45)';g.lineWidth=.6;g.beginPath();g.moveTo(4.4,sg*12.2);g.lineTo(2.9,sg*16.7);g.stroke();
+  // exhaust slots behind intakes
+  g.fillStyle='#111316';g.fillRect(-9.5,sg>0?18.5:-21.5,5,3);
+ }
+ // cockpit canopy: dark slits
+ g.fillStyle='#07090c';g.beginPath();g.moveTo(22,0);g.lineTo(17,-3.2);g.lineTo(12.5,-3.4);g.lineTo(12.5,3.4);g.lineTo(17,3.2);g.closePath();g.fill();
+ g.strokeStyle='rgba(90,140,170,.55)';g.lineWidth=.5;g.beginPath();g.moveTo(20.5,-.6);g.lineTo(16,-2.4);g.moveTo(20.5,.6);g.lineTo(16,2.4);g.stroke();
+ g.strokeStyle='rgba(0,0,0,.8)';g.lineWidth=.5;g.beginPath();g.moveTo(17.2,-3);g.lineTo(17.2,3);g.stroke();
+ g.restore();
+ // rim highlight along the outline so it separates from the desert
+ g.strokeStyle='rgba(170,180,192,.35)';g.lineWidth=.6;b2Path(g,B2_OUT);g.stroke();
+ // wingtip nav lights: red on the left wing (top in flight direction? ), green on the right wing
+ const bl=.55+.45*Math.sin(T*6+j.lane);
+ g.save();g.globalCompositeOperation='lighter';
+ g.globalAlpha=.9;g.fillStyle='#ff2a2a';g.beginPath();g.arc(-11,-46,1.5,0,7);g.fill();
+ g.globalAlpha=.25+.35*bl;g.beginPath();g.arc(-11,-46,3.6,0,7);g.fill();
+ g.globalAlpha=.9;g.fillStyle='#2dff6a';g.beginPath();g.arc(-11,46,1.5,0,7);g.fill();
+ g.globalAlpha=.25+.35*bl;g.beginPath();g.arc(-11,46,3.6,0,7);g.fill();
+ g.restore();
+ g.restore();
+}
 function drawVictory(g){
  const V=S.vic;if(!V||S.state!=='won')return;const K=1/Math.max(.3,view.z);
  const B=S.base,T=V.t;
@@ -3596,17 +3649,15 @@ function drawVictory(g){
  // jets in screen space: convert to world
  const span=Math.max(CW,CH);
  for(const j of V.jets){
-  const sy=CH*(.14+j.lane*.1)+Math.sin(T*2+j.lane)*6,sx=j.d;
+  const sy=PORT?CH*(.53+j.lane*.17):PH?CH*(.30+j.lane*.24):CH*(.30+j.lane*.23)+Math.sin(T*2+j.lane)*6,sx=j.d; // v10: fly below the victory card
   const [wx,wy]=scrToWorld(sx,sy),[wx2,wy2]=scrToWorld(sx+10,sy);
   const ang=Math.atan2(wy2-wy,wx2-wx);
-  j.tr.push([wx,wy]);if(j.tr.length>46)j.tr.shift();
+  j.tr.push([wx,wy]);if(j.tr.length>60)j.tr.shift();
   const L=j.tr.length;
-  if(L>2){g.save();g.lineCap='round';g.strokeStyle=j.c;g.lineWidth=3.4*K;for(let k=1;k<L;k++){g.globalAlpha=k/L*.75;g.beginPath();g.moveTo(j.tr[k-1][0],j.tr[k-1][1]);g.lineTo(j.tr[k][0],j.tr[k][1]);g.stroke()}g.restore()}
-  g.save();g.translate(wx,wy);g.rotate(ang);g.scale(1.7*K,1.7*K);
-  g.lineJoin='round';g.fillStyle='#c9d8e6';g.strokeStyle='#18222c';g.lineWidth=.8;
-  g.beginPath();g.moveTo(11,0);g.lineTo(-5,-11);g.lineTo(-8,-10);g.lineTo(-4,0);g.lineTo(-8,10);g.lineTo(-5,11);g.closePath();g.fill();g.stroke();
-  g.fillStyle=j.c;g.beginPath();g.moveTo(-6,-2);g.lineTo(-12,-6);g.lineTo(-12,-3.5);g.lineTo(-9,-1.5);g.closePath();g.fill();g.beginPath();g.moveTo(-6,2);g.lineTo(-12,6);g.lineTo(-12,3.5);g.lineTo(-9,1.5);g.closePath();g.fill();
-  g.fillStyle='#2a4a66';g.beginPath();g.ellipse(3,0,3,1.4,0,0,7);g.fill();
+  if(L>2){g.save();g.lineCap='round';g.strokeStyle=j.c;g.lineWidth=3.2*K;const nx=-Math.sin(ang),ny=Math.cos(ang),off=(PH?2.15:2.35)*K*19.5;
+   for(const sg of [-1,1])for(let k=1;k<L;k++){g.globalAlpha=k/L*.8;g.beginPath();g.moveTo(j.tr[k-1][0]+nx*off*sg,j.tr[k-1][1]+ny*off*sg);g.lineTo(j.tr[k][0]+nx*off*sg,j.tr[k][1]+ny*off*sg);g.stroke()}g.restore()}
+  g.save();g.translate(wx,wy);g.rotate(ang);
+  drawB2(g,K,j,T);
   g.restore();
  }
  // fireworks
