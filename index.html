@@ -303,7 +303,7 @@ body.phone.land #overwin.vwin h1{font-size:19px}
   <div class="ov show" id="brief">
    <h2>GLOBAL DEFENSE INITIATIVE — FIELD COMMAND</h2>
    <h1>OPERATION IRON FRONT</h1>
-   <p>Commander, hostile forces approach along <b>two roads, A and B</b>, that cross at a roundabout on the way to your Construction Yard. Hold it for <b id="bw">40</b> waves. A flashing arrow and <b>NEXT: A / B / BOTH</b> show where the next wave comes from, and the map <b>grows after every wave</b>. <b>Aircraft arrive from wave 10</b>: build SAM Sites. <b>Paratroopers</b> from wave 6: use <b>Snipers</b>. Bosses: Mammoth, <b>Kirov Airship</b> (air) and <b>MARV Crawler</b>. Free specials: <b>MOAB</b>, <b>Ion Cannon</b>, <b>Fighter Swarm</b>. Tap your base for turrets and <b>Repair</b>.</p>
+   <p>Commander, hostile forces approach along <b>three roads, A, B and C</b>, that cross at a roundabout on the way to your Construction Yard. Hold it for <b id="bw">40</b> waves. A flashing arrow and <b>NEXT: A / B / C / AB / AC / BC / ABC</b> show where the next wave comes from, and the map <b>grows after every wave</b>. <b>Aircraft arrive from wave 10</b>: build SAM Sites. <b>Paratroopers</b> from wave 6: use <b>Snipers</b>. Bosses: Mammoth, <b>Kirov Airship</b> (air) and <b>MARV Crawler</b>. Free specials: <b>MOAB</b>, <b>Ion Cannon</b>, <b>Fighter Swarm</b>. Tap your base for turrets and <b>Repair</b>.</p>
    <div class="keys"><span><b>1-8</b> select tower / sniper</span><span><b>Click</b> place tower / select tower</span><span><b>S</b> sell selected (press twice)</span><span><b>Esc / Right-click</b> cancel</span><span><b>N / Space</b> call next wave early: free, pays a bonus</span><span><b>Click / C</b> clear a rock, ruin or wreck ($25-75)</span><span><b>Q / E / W</b> MOAB / Ion / Fighters</span><span><b>R</b> repair base &nbsp; <b>Click base</b> base turrets</span><span><b>P</b> pause &nbsp; <b>F</b> 2x speed</span><span><b>M</b> mute &nbsp; <b>V</b> EVA voice</span><span>Kills &#8594; <b>rank chevrons</b>! The map grows each wave.</span></div>
    <div class="tkeys"><span><b>1.</b> Tap a tower or sniper, tap the map to aim, tap again (or &#10003;) to build.</span><span><b>2.</b> Tap a rock, ruin or wreck to clear it, then build there. The island monument costs $500.</span><span><b>3.</b> Specials: tap MOAB or Ion, tap the target, then FIRE. Jets launch with one tap.</span><span><b>4.</b> Tap the base: 4 turret slots and Repair. Pinch to zoom, drag to pan.</span></div>
    
@@ -353,7 +353,8 @@ const rnd=Math.random;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const RB={c:25,r:10,R:38};   // roundabout: centre tile (the island) and road radius in px
 const WSTART={A:[23,9],B:[23,11]};   // where each road meets the roundabout (west side)
-const LANES={A:[],B:[]};
+const LANES={A:[],B:[],C:[]};
+const ROADKEYS=['A','B','C'];
 let WORLD_SEED=0;
 function cellsOfPts(pts){const out=[];for(let i=0;i<pts.length-1;i++){const c0=pts[i][0],r0=pts[i][1],c1=pts[i+1][0],r1=pts[i+1][1],dc=Math.sign(c1-c0),dr=Math.sign(r1-r0);let c=c0,r=r0;for(let n=0;n<200;n++){const l=out[out.length-1];if(!l||l[0]!==c||l[1]!==r)out.push([c,r]);if(c===c1&&r===r1)break;c+=dc;r+=dr}}return out}
 function stampCells(grid,pts){for(const q of cellsOfPts(pts))if(q[0]>=0&&q[0]<COLS&&q[1]>=0&&q[1]<ROWS)grid[q[1]*COLS+q[0]]=1}
@@ -384,19 +385,46 @@ function genLanes(seed){
  const A=genLane(R,'A',1,9,gB);let B=null;
  if(A){const gA=new Uint8Array(COLS*ROWS);stampCells(gA,A);stampCells(gA,[[23,9],[24,9]]);B=genLane(R,'B',11,21,gA)}
  if(A&&B){LANES.A=A;LANES.B=B;LANES.classic=false}else{LANES.A=[[-2,9],[23,9]];LANES.B=[[-2,11],[23,11]];LANES.classic=true}
+ // v11: road C enters from the north edge, east of the roundabout, and joins it from the north-east
+ const RC=mulberry((seed^0x85ebca6b)>>>0);
+ const gAB=new Uint8Array(COLS*ROWS);stampCells(gAB,LANES.A);stampCells(gAB,LANES.B);stampCells(gAB,[[23,9],[24,9],[23,11],[24,11]]);
+ LANES.C=genLaneC(RC,gAB)||[[28,-2],[28,5],[26,5],[26,8]];
+}
+// north road, generated backwards from its roundabout entry (26,8): runs north with sideways bends, kept inside cols 24..32 and away from roads A/B and the base
+function genLaneC(R,other){
+ const ri=(a,b)=>a+Math.floor(R()*(b-a+1)),lo=24,hi=32;
+ for(let att=0;att<200;att++){
+  const grid=new Int16Array(COLS*ROWS);let n=1,x=26,y=8,ok=true,hsum=0;const pts=[[x,y]];
+  const push=(c,r)=>{n++;if(c<lo||c>hi)return false;if(r>=BASE.r-2&&c>=BASE.c-2)return false;if(r>=0){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const cc=c+dx,rr=r+dy;if(cc<0||cc>=COLS||rr<0||rr>=ROWS)continue;const i=rr*COLS+cc,o=grid[i];if(o&&o<n-2)return false;if(other[i])return false}grid[r*COLS+c]=n}return true};
+  grid[y*COLS+x]=1;
+  while(ok&&y>-2){
+   let L=R()<.2?ri(4,6):ri(1,3);if(y-L<1)L=y+2;
+   for(let i=0;i<L&&ok;i++){y--;ok=push(x,y)}
+   if(!ok)break;pts.push([x,y]);if(y<=-2)break;
+   let m=R()<.25?ri(2,4):ri(1,2),dir=R()<.5?-1:1;
+   if(x+dir*m<lo||x+dir*m>hi)dir=-dir;
+   if(x+dir*m<lo||x+dir*m>hi){m=dir>0?hi-x:x-lo;if(m<1){ok=false;break}}
+   for(let i=0;i<m&&ok;i++){x+=dir;ok=push(x,y)}
+   if(!ok)break;hsum+=m;pts.push([x,y]);
+  }
+  if(ok&&hsum>=2&&hsum<=10)return pts.slice().reverse();
+ }
+ return null;
 }
 // full pixel polyline of a road: west part, then half way round the roundabout (clockwise), then straight to the base
 function roadPts(key){
  const pts=LANES[key].map(p=>[(p[0]+.5)*TS,(p[1]+.5)*TS]),cx=(RB.c+.5)*TS,cy=(RB.r+.5)*TS,dy=TS,dx=Math.sqrt(RB.R*RB.R-dy*dy);
- let a0,a1;if(key==='A'){a0=Math.atan2(-dy,-dx);a1=Math.atan2(dy,dx)}else{a0=Math.atan2(dy,-dx);a1=Math.atan2(-dy,dx)+Math.PI*2}
+ if(key==='C')pts.push([cx,(LANES.C[LANES.C.length-1][1]+.5)*TS]); // v11 fix: step west onto the column due north of the roundabout, then straight south onto the ring
+ let a0,a1;if(key==='A'){a0=Math.atan2(-dy,-dx);a1=Math.atan2(dy,dx)}else if(key==='B'){a0=Math.atan2(dy,-dx);a1=Math.atan2(-dy,dx)+Math.PI*2}else{a0=-Math.PI/2;a1=Math.atan2(dy,dx)+Math.PI*2}
  for(let i=0;i<=14;i++){const a=a0+(a1-a0)*i/14;pts.push([cx+Math.cos(a)*RB.R,cy+Math.sin(a)*RB.R])}
- pts.push(key==='A'?[(31+.5)*TS,(11+.5)*TS]:[(32+.5)*TS,(9+.5)*TS]);
+ pts.push(key==='B'?[(32+.5)*TS,(9+.5)*TS]:[(31+.5)*TS,(11+.5)*TS]);
  return pts;
 }
 function roadCells(key){
  const out=cellsOfPts(LANES[key]);
  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++)if(dr||dc)out.push([RB.c+dc,RB.r+dr]);
- const e=key==='A'?[[27,11],[31,11]]:[[27,9],[32,9]];for(const q of cellsOfPts(e))out.push(q);
+ const e=key==='B'?[[27,9],[32,9]]:[[27,11],[31,11]];for(const q of cellsOfPts(e))out.push(q);
+ if(key==='C'){out.push([25,8],[26,8],[27,8],[25,9])}
  return out;
 }
 const BASE={c:32,r:10,w:2,h:2};
@@ -405,7 +433,7 @@ const PATHS={};
 const featAt=new Int16Array(COLS*ROWS);const FEATS=[];let FEAT_ORDER=[];
 const LEVELS=[];
 function buildPaths(){
- for(const key of ['A','B']){
+ for(const key of ROADKEYS){
   const pts=roadPts(key),segs=[];let len=0;
   for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.01)continue;segs.push({ax:a[0],ay:a[1],bx:b[0],by:b[1],l,s:len,ang:Math.atan2(b[1]-a[1],b[0]-a[0])});len+=l}
   PATHS[key]={pts,segs,len};
@@ -427,6 +455,13 @@ function syncFeatCells(){
  blocked.fill(0);
  for(let r=0;r<BASE.h;r++)for(let c=0;c<BASE.w;c++)blocked[(BASE.r+r)*COLS+BASE.c+c]=1;
  for(let i=0;i<COLS*ROWS;i++)if(pathCell[i]||rockCell[i])blocked[i]=1;
+}
+function spawnDists(m){return {A:spawnDist('A',m.x0),B:spawnDist('B',m.x0),C:spawnDistN('C',m.y0)}}
+// road C runs south from the north edge: spawn where it crosses the current top edge of the map
+function spawnDistN(key,y0){
+ const P=PATHS[key],Y=y0*TS;
+ for(const s of P.segs){if(Math.max(s.ay,s.by)>=Y-.001){if(s.ay>=Y)return s.s;if(Math.abs(s.by-s.ay)<.001)return s.s;return s.s+(Y-s.ay)/(s.by-s.ay)*s.l}}
+ return 0;
 }
 function spawnDist(key,x0){
  const P=PATHS[key],X=x0*TS;
@@ -588,22 +623,25 @@ ARMOR.sam={inf:0,light:0,heavy:0,air:1};ARMOR.sn={inf:1.6,light:.2,heavy:.06,air
 // aircraft arrive in waves from 10 onward
 const AIR={10:[['jet',2]],11:[['jet',2]],12:[['jet',3]],13:[['jet',3]],14:[['jet',3],['bmb',1]],15:[['jet',4]],16:[['jet',4],['bmb',1]],17:[['jet',5]],18:[['jet',5],['bmb',1]],19:[['jet',6]],20:[['jet',4],['bmb',2]],21:[['jet',6]],22:[['jet',6],['bmb',2]],23:[['jet',8]],24:[['jet',6],['bmb',2]],25:[['jet',8],['bmb',3]],26:[['jet',8]],27:[['jet',10],['bmb',3]],28:[['jet',8],['bmb',3]],29:[['jet',10]],30:[['jet',8],['bmb',4]],31:[['jet',12]],32:[['jet',10],['bmb',4]],33:[['jet',12],['bmb',3]],34:[['jet',12],['bmb',4]],35:[['jet',14]],36:[['jet',12],['bmb',5]],37:[['jet',14],['bmb',4]],38:[['jet',14],['bmb',5]],39:[['jet',12],['bmb',4]],40:[['jet',18],['bmb',7]]};
 for(const w in AIR)WAVES[w-1]=WAVES[w-1].concat(AIR[w]);
-const BOSSW={10:[['mam',1]],15:[['kir',1]],20:[['marv',1]],25:[['mam',2],['kir',1]],30:[['marv',1],['mam',3]],35:[['kir',2],['marv',1]],40:[['hov',2],['mam',2],['kir',2]]};
+const BOSSW={10:[['mam',1]],15:[['kir',1]],20:[['marv',1]],25:[['mam',2],['kir',1]],30:[['marv',1],['mam',3]],35:[['kir',2],['marv',1]],40:[['hov',3],['mam',2],['kir',2]]};
 for(let i=0;i<WAVES.length;i++){WAVES[i]=WAVES[i].filter(g=>g[0]!=='mam');if(BOSSW[i+1])WAVES[i]=BOSSW[i+1].concat(WAVES[i])}
 function genWaveDirs(seed){
- const R=mulberry((seed^0x51ed270b)>>>0),out=[];let last='A';
+ const R=mulberry((seed^0x51ed270b)>>>0),out=[];const K=ROADKEYS;let li=Math.floor(R()*3);
+ const pairs=[['A','B'],['A','C'],['B','C']];
  for(let w=1;w<=TOTAL_WAVES;w++){
   const boss=WAVES[w-1].some(g=>EDEF[g[0]].boss);let d;
-  if(boss||w===TOTAL_WAVES||w>=26)d=['A','B'];
-  else if(w<=6){if(R()>=.35)last=last==='A'?'B':'A';d=[last]}
-  else if(w%3===0||w>=18)d=['A','B'];
-  else{last=last==='A'?'B':'A';d=[last]}
+  if(boss||w===TOTAL_WAVES||w>=26)d=['A','B','C'];
+  else if(w<=6){if(R()>=.35)li=(li+1+Math.floor(R()*2))%3;d=[K[li]]}
+  else if(w>=18)d=['A','B','C'];
+  else if(w%3===0)d=pairs[Math.floor(R()*3)].slice();
+  else if(w%3===2&&w>=8)d=pairs[Math.floor(R()*3)].slice();
+  else{li=(li+1+Math.floor(R()*2))%3;d=[K[li]]}
   out.push(d);
  }
  return out;
 }
-function dirsText(d){return d.length>1?'BOTH':d[0]}
-function dirsSay(d){return d.length>1?'from both roads':'from road '+d[0]}
+function dirsText(d){return d.length>=3?'ABC':d.join('')}
+function dirsSay(d){return d.length>=3?'from all three roads':d.length===2?'from roads '+d[0]+' and '+d[1]:'from road '+d[0]}
 function hpMulFor(k,w,bm,hm){return k==='hov'?1:k==='marv'?1+TUNE.marvHp*Math.max(0,w-18):k==='kir'?1+TUNE.kirHp*Math.max(0,w-10):EDEF[k].boss?bm:EDEF[k].air?hpAir(w):hm}
 function hpMul(w,boss){const x=w-1;return boss?1+TUNE.bhp1*x+TUNE.bhp2*x*x:1+TUNE.hp1*x+TUNE.hp2*x*x}
 // v7: enemy paratrooper drops per wave -> array of squad sizes
@@ -617,7 +655,7 @@ function newState(){
  S={state:'play',time:0,clock:0,credits:START_CREDITS,shownCredits:START_CREDITS,wave:0,nextIn:45,queue:[],enemies:[],buildings:[],projs:[],wrecks:[],tracers:[],bolts:[],parts:[],floats:[],
   placing:null,sel:null,hover:null,mouse:{x:0,y:0,in:false},paused:false,speed:1,idNext:1,kills:0,earned:0,spent:0,
   shake:0,evas:[],said:{},endT:0,baseAlert:0,sellArm:0,waveCleared:0,occ:new Int16Array(COLS*ROWS).fill(0),acc:0,leaks:0,
-  planes:[],paras:[],pzones:[],chutes:[],fighters:[],bombs:[],fxs:[],aim:null,aimPend:null,spc:newSpc(),flash:0,waveLeft:{},nCleared:0,lvl:0,map:{...LEVELS[0]},reveals:[],wdirs:genWaveDirs(WORLD_SEED),repair:false,bslot:null,spawnD:{A:spawnDist('A',LEVELS[0].x0),B:spawnDist('B',LEVELS[0].x0)},selF:null,clearSpent:0,nClear:0};
+  planes:[],paras:[],pzones:[],chutes:[],fighters:[],bombs:[],fxs:[],aim:null,aimPend:null,spc:newSpc(),flash:0,waveLeft:{},nCleared:0,lvl:0,map:{...LEVELS[0]},reveals:[],wdirs:genWaveDirs(WORLD_SEED),repair:false,bslot:null,spawnD:spawnDists(LEVELS[0]),selF:null,clearSpent:0,nClear:0};
  const base=mkBuilding('cy',BASE.c,BASE.r);base.mounts=[null,null,null,null];S.base=base;
  clearScorch();
  FEATS.forEach(f=>f.cleared=false);syncFeatCells();renderFeats();
@@ -973,7 +1011,7 @@ function renderBG(){
  g.strokeStyle='rgba(70,50,30,.22)';g.lineWidth=.7;for(let i=0;i<58;i++){let x=R()*W,y=R()*H;if(BG_mask(x,y)>.4)continue;g.beginPath();g.moveTo(x,y);for(let k=0;k<4;k++){x+=(R()-.5)*14;y+=(R()-.3)*9;g.lineTo(x,y)}g.stroke()}
  // (craters are clearable obstacles now: see renderFeats)
  // ----- roads -----
- const lanes=['A','B'];
+ const lanes=ROADKEYS;
  const P2=lanes.map(k=>PATHS[k].pts);
  g.lineJoin='round';g.lineCap='butt';
  for(let w=62;w>=36;w-=2){const f=(62-w)/26;for(const P of P2){g.strokeStyle='rgba(84,60,34,'+(.05+f*.045)+')';g.lineWidth=w;strokePts(g,P)}}
@@ -1000,7 +1038,7 @@ function renderBG(){
   else{g.fillStyle='rgba(60,44,28,.18)';g.beginPath();g.ellipse(x,y,5+R()*5,3+R()*3,R()*3,0,7);g.fill()}
  }}
  // puddles
- for(let i=0;i<6;i++){const key=lanes[i%2],P=PATHS[key],pos=posAt(P,P.len*(.1+R()*.7));const x=pos.x+(R()-.5)*10,y=pos.y+(R()-.5)*10;
+ for(let i=0;i<9;i++){const key=lanes[i%3],P=PATHS[key],pos=posAt(P,P.len*(.1+R()*.7));const x=pos.x+(R()-.5)*10,y=pos.y+(R()-.5)*10;
   g.fillStyle='rgba(44,32,20,.45)';g.beginPath();g.ellipse(x,y,9+R()*5,4+R()*2,0,0,7);g.fill();g.fillStyle='rgba(150,170,190,.28)';g.beginPath();g.ellipse(x-1,y-.8,6+R()*3,2.2,0,0,7);g.fill()}
  drawRoundabout(g,R);
  // concrete apron at the base
@@ -1550,8 +1588,29 @@ function coilSpr(){
   g.fillStyle=rgr(g,-1,-39,.5,5.5,[[0,'#ffffff'],[.5,'#9fe6ff'],[1,'#2d7aa8']]);g.beginPath();g.arc(0,-38.5,4.8,0,7);g.fill();g.strokeStyle='#20485f';g.lineWidth=.6;g.stroke();
  },15,48);
 }
+function starPath(g,cx,cy,R,r){g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r:R;const x=cx+Math.cos(a)*q,y=cy+Math.sin(a)*q;if(i)g.lineTo(x,y);else g.moveTo(x,y)}g.closePath()}
 function rankPlate(n){
- return spr(26,14,g=>{
+ return spr(30,18,g=>{
+  g.translate(2,2);
+  if(n>=4){ // v11: rank 4 = silver/gold elite star, rank 5 = glowing hero emblem
+   const hero=n>=5;
+   g.fillStyle='rgba(0,0,0,.45)';rr(g,-13.4,-7,26.8,15,3.2);g.fill();
+   g.fillStyle=hero?lgr(g,0,-8,0,8,[[0,'#5a2a12'],[1,'#1a0c06']]):lgr(g,0,-8,0,8,[[0,'#555c66'],[1,'#16191d']]);rr(g,-13.5,-8,27,15.4,3.2);g.fill();
+   g.strokeStyle=hero?'#ffb347':'#f2d27a';g.lineWidth=1.2;g.stroke();
+   g.strokeStyle=hero?'rgba(255,220,150,.5)':'rgba(255,255,255,.45)';g.lineWidth=.6;g.beginPath();g.moveTo(-10,-6.8);g.lineTo(10,-6.8);g.stroke();
+   if(hero){ // wings on both sides of the star
+    g.fillStyle='#ffd27a';g.strokeStyle='#5a2a00';g.lineWidth=.6;
+    for(const sg of [-1,1]){g.beginPath();g.moveTo(sg*6.2,-2.5);g.lineTo(sg*12.2,-4.2);g.lineTo(sg*10.6,-1.2);g.lineTo(sg*12.4,1.2);g.lineTo(sg*6.2,2.6);g.closePath();g.fill();g.stroke()}
+   }
+   const R=hero?6.2:6.4;
+   g.lineJoin='round';g.strokeStyle='#000';g.lineWidth=2.2;starPath(g,0,.2,R,R*.46);g.stroke();
+   const sg2=g.createLinearGradient(0,-R,0,R);
+   if(hero){sg2.addColorStop(0,'#fff3b0');sg2.addColorStop(.5,'#ffc233');sg2.addColorStop(1,'#ff7a1a')}
+   else{sg2.addColorStop(0,'#ffffff');sg2.addColorStop(.5,'#dfe6ee');sg2.addColorStop(1,'#e2b84a')}
+   g.fillStyle=sg2;starPath(g,0,.2,R,R*.46);g.fill();
+   g.strokeStyle=hero?'#8a3d00':'#8a7430';g.lineWidth=.7;g.stroke();
+   return;
+  }
   const gold=n>=3;
   g.fillStyle='rgba(0,0,0,.45)';rr(g,-11.4,-5,22.8,11,2.6);g.fill();
   g.fillStyle=lgr(g,0,-6,0,6,[[0,'#4c525a'],[1,'#17191c']]);rr(g,-11.5,-6,23,11.4,2.6);g.fill();
@@ -1760,7 +1819,7 @@ function buildTowerSprites(){
  SP.t.sam={base:bk(baseSAM),tur:spr(26,20,turretSAM,10,10),bar:null,root:0};
  SP.t.fl={base:bk(baseFL),tur:spr(26,16,turretFL,10,8),bar:null,root:0};
  SP.t.ar={base:bk(baseAR),tur:spr(22,22,turretAR,11,11),bar:barrelSpr(34,5.4,7,'#555d49'),root:7};
- SP.rank=[null,rankPlate(1),rankPlate(2),rankPlate(3)];
+ SP.rank=[null,rankPlate(1),rankPlate(2),rankPlate(3),rankPlate(4),rankPlate(5)];
  SP.cy=baseCY();SP.dish=dishSpr();
 }
 function buildSprites(){buildUnitSprites();buildTowerSprites();buildAirSprites()}
@@ -1813,7 +1872,7 @@ function dbs0(g,k,cx,cy,o,rt){
  }
  if(rank>0){
   const po=(k==='ts'?14:k==='sn'?12:13.5),rx=cx+po*Math.sin(rt),ry=cy+po*Math.cos(rt);
-  if(rank>=3){g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.35+.15*Math.sin(t*4);g.translate(rx,ry);g.rotate(-rt);g.drawImage(GT.au,-16,-9,32,18);g.restore()}
+  if(rank>=3){g.save();g.globalCompositeOperation='lighter';g.globalAlpha=(rank>=5?.6:.35)+(rank>=5?.25:.15)*Math.sin(t*4);g.translate(rx,ry);g.rotate(-rt);const gs=rank>=5?1.45:rank>=4?1.15:1;g.drawImage(rank>=5?(GT.rd||GT.au):GT.au,-16*gs,-9*gs,32*gs,18*gs);g.restore()}
   blit(g,SP.rank[rank],rx,ry,-rt);
  }
 }
@@ -2177,19 +2236,21 @@ function drawAirProjs(g){
  }
 }
 /* ======================= GAME LOGIC ======================= */
-const RANK_KILLS=[0,6,18,42];
-const RANK_NAMES=['Rookie','Veteran','Elite','Heroic'];
-const RK_DMG=[1,1.25,1.55,2.0],RK_RATE=[1,1.15,1.3,1.5],RK_RANGE=[0,.3,.6,1.0];
+const RANK_KILLS=[0,6,18,42,72,108]; // v11: five upgrade levels
+const RANK_NAMES=['Rookie','Veteran','Elite','Heroic','Champion','Legend'];
+const MAX_RANK=5;
+const RK_DMG=[1,1.25,1.55,2.0,2.8,3.8],RK_RATE=[1,1.15,1.3,1.5,1.8,2.15],RK_RANGE=[0,.3,.6,1.0,1.4,1.8];
 function stat(b){const d=b.d,r=b.rank||0;return {dmg:d.dmg*RK_DMG[r],rate:d.rate*RK_RATE[r],range:d.range+RK_RANGE[r],chain:r}}
+function rankGlyph(r){return r>=5?'<span style="color:#ffb347;text-shadow:0 0 6px #ff8a2a">&#10022;&#9733;&#10022;</span>':r===4?'<span style="color:#f2e3a8;text-shadow:0 0 4px #d8dde6">&#9733;</span>':r?'&#9660;'.repeat(r):''}
 function sellValue(b){return Math.floor(b.invested*.6)}
 function addKill(b){
  if(!b||!b.d.weapon||b.dead)return;
  b.kills++;
- if(b.rank<3&&b.kills>=RANK_KILLS[b.rank+1]){
+ if(b.rank<MAX_RANK&&b.kills>=RANK_KILLS[b.rank+1]){
   b.rank++;b.promo=1.2;
   eva('Unit promoted: '+b.d.name+' is now '+RANK_NAMES[b.rank],'good',0);sfx('promote',0);
   floatText(b.x,b.y-22,'PROMOTED!','#ffd23a');
-  for(let i=0;i<16;i++){const a=rnd()*6.283,sp=30+rnd()*70;part({t:'spark',x:b.x,y:b.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-20,life:.6,max:.6,s:2.5,drag:1.5,col:b.rank>=3?'#ffd23a':'#ffffff'})}
+  for(let i=0;i<16;i++){const a=rnd()*6.283,sp=30+rnd()*70;part({t:'spark',x:b.x,y:b.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-20,life:.6,max:.6,s:2.5,drag:1.5,col:b.rank>=5?'#ff9a3c':b.rank>=3?'#ffd23a':'#ffffff'})}
   part({t:'ring',x:b.x,y:b.y,vx:0,vy:0,life:.5,max:.5,s:26});
   S.selDirty=true;
  }
@@ -2216,7 +2277,7 @@ function startWave(early){
   const cmp=Math.min(1,Math.max(.45,16/(g[1]*(w>4?TUNE.cnt:1))));
   for(let i=0,nn=Math.round(g[1]*(w>4?TUNE.cnt:1));i<nn;i++){
    let lane=S.wdirs[w-1][(li++)%S.wdirs[w-1].length];
-   if(g[0]==='hov')lane=i%2===0?'A':'B'; // v10: one Hover Dreadnought per road
+   if(g[0]==='hov')lane=ROADKEYS[i%3]; // v11: one Hover Dreadnought per road (A, B, C)
    items.push({t:S.time+(SPAWN_DELAY[g[0]]||0)*(w<3?.3:1)+i*SPAWN_INT[g[0]]*(w<3?1.3:1)*cmp,k:g[0],lane,hm:hpMulFor(g[0],w,bm,hm),bm,wv:w,dir:lane});
   }
  });
@@ -2451,7 +2512,7 @@ function updateProjs(dt){
 /* ---------- aircraft ---------- */
 function hpAir(w){const x=Math.max(0,w-10);return 1+TUNE.ahp1*x+TUNE.ahp2*x*x}
 function airEdge(dir){
- const m=S.map;dir=dir||(rnd()<.5?'A':'B');const sp=posAt(PATHS[dir],S.spawnD[dir]);
+ const m=S.map;dir=dir||ROADKEYS[Math.floor(rnd()*3)];const sp=posAt(PATHS[dir],S.spawnD[dir]);
  return {x:(m.x0-3)*TS,y:clamp(sp.y+(rnd()-.5)*60,m.y0*TS,(m.y1+1)*TS)};
 }
 function spawnPlane(q){
@@ -2666,7 +2727,7 @@ function growMap(){
  else st={x:o.x0*TS,y:(o.y1+1)*TS,w:(o.x1-o.x0+1)*TS,h:(n.y1-o.y1)*TS};
  st.t=0;st.dir=n.dir;S.reveals.push(st);
  S.map={x0:n.x0,y0:n.y0,x1:n.x1,y1:n.y1};
- S.spawnD={A:spawnDist('A',n.x0),B:spawnDist('B',n.x0)};
+ S.spawnD=spawnDists(n);
  if(!S.growQuiet){eva('Battlefield expanding','good',0);sfx('expand',0)}
  onMapChange(true);S.rt=0;
  return true;
@@ -2691,7 +2752,7 @@ function clearFeat(f){
 function clearSel(){if(S.selF)clearFeat(S.selF)}
 
 function worldStats(){
- const o={seed:WORLD_SEED,classic:!!LANES.classic,len:{A:Math.round(PATHS.A.len),B:Math.round(PATHS.B.len)}};
+ const o={seed:WORLD_SEED,classic:!!LANES.classic,len:{A:Math.round(PATHS.A.len),B:Math.round(PATHS.B.len),C:Math.round(PATHS.C.len)}};
  const cl={A:cellsOfPts(LANES.A).filter(q=>q[0]>=0),B:cellsOfPts(LANES.B).filter(q=>q[0]>=0)};
  const cheb=(a,b)=>Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));let bad=0;
  for(const k of ['A','B']){const L=cl[k];for(let i=0;i<L.length;i++)for(let j=i+3;j<L.length;j++)if(cheb(L[i],L[j])<2)bad++}
@@ -2768,11 +2829,11 @@ function renderBMenu(){
  $('bmhp').textContent=Math.ceil(b.hp)+' / '+b.maxHp;
  const rp=$('bmrep');rp.textContent=S.repair?'\uD83D\uDD27 REPAIRING':b.hp<b.maxHp?'\uD83D\uDD27 REPAIR $'+Math.ceil((b.maxHp-b.hp)*repCost()):'\uD83D\uDD27 FULL';rp.classList.toggle('on',!!S.repair);
  let h='<div class="bmslots">';
- for(let i=0;i<4;i++){const m=mt[i];h+='<button class="bms'+(sl===i?' sel':'')+(m?' full':'')+'" data-bm="slot:'+i+'">'+(m?'<img src="'+ICON[m.k]+'"><span>'+(m.rank?'&#9660;'.repeat(m.rank):'&nbsp;')+'</span>':'<i>+</i><span>EMPTY</span>')+'</button>'}
+ for(let i=0;i<4;i++){const m=mt[i];h+='<button class="bms'+(sl===i?' sel':'')+(m?' full':'')+'" data-bm="slot:'+i+'">'+(m?'<img src="'+ICON[m.k]+'"><span>'+(m.rank?rankGlyph(m.rank):'&nbsp;')+'</span>':'<i>+</i><span>EMPTY</span>')+'</button>'}
  h+='</div>';
  if(sl<0)h+='<div class="bmt">Tap a hardpoint to mount a turret.</div>';
  else if(!mt[sl]){h+='<div class="bmt">Hardpoint '+(sl+1)+': mount any tower or a sniper for 1.5&times; its price. It fires from the base and ranks up.</div><div class="bmpick">';for(const k of ORDER){const pr=mountPrice(k);h+='<button class="bmp" data-pr="'+pr+'" data-bm="buy:'+sl+':'+k+'"><img src="'+ICON[k]+'"><b>'+BDEF[k].short+'</b><span>$'+pr+'</span></button>'}h+='</div>'}
- else{const m=mt[sl];h+='<div class="bmt"><b>'+m.d.name+'</b> &middot; '+RANK_NAMES[m.rank]+' &middot; kills '+m.kills+'<br>'+tgtText(m.d)+'</div><div class="bmh"><button class="btn" data-bm="sell:'+sl+'">SELL +$'+sellValue(m)+'</button></div>'}
+ else{const m=mt[sl];h+='<div class="bmt"><b>'+m.d.name+'</b> &middot; '+RANK_NAMES[m.rank]+' (LV '+(m.rank+1)+'/6)'+(m.rank<MAX_RANK?' &middot; '+(RANK_KILLS[m.rank+1]-m.kills)+' to '+RANK_NAMES[m.rank+1]:' &middot; MAX')+' &middot; kills '+m.kills+'<br>'+tgtText(m.d)+'</div><div class="bmh"><button class="btn" data-bm="sell:'+sl+'">SELL +$'+sellValue(m)+'</button></div>'}
  if(bmKey!==h){bmKey=h;$('bmbody').innerHTML=h}
  for(const x of $('bmbody').querySelectorAll('.bmp'))x.classList.toggle('poor',S.credits<+x.dataset.pr);
  el.classList.add('show');
@@ -3176,9 +3237,9 @@ function renderSel(){
   html='<div class="row"><span class="nm">'+b.d.name+'</span></div><div class="bar"><i style="width:'+(b.hp/b.maxHp*100)+'%;background:'+(b.hp/b.maxHp>.5?'#2bd146':b.hp/b.maxHp>.25?'#ffc933':'#ff4d3a')+'"></i></div><div class="stats">HP '+Math.ceil(b.hp)+'/'+b.maxHp+'<br>Main base. If it falls, the mission is lost.<br>Only the base can be damaged.</div>';
  }else{showC=true;
   const st=stat(b),r=b.rank,armed=S.sellArm&&performance.now()-S.sellArm<3000;
-  const nxt=r<3?RANK_KILLS[r+1]:null;
+  const nxt=r<MAX_RANK?RANK_KILLS[r+1]:null;
   const pr=nxt?(b.kills-RANK_KILLS[r])/(nxt-RANK_KILLS[r]):1;
-  html='<div class="row"><span class="nm">'+b.d.name+'</span><span style="color:'+(r>=3?'#ffd23a':'#e6edf2')+'">'+(r?'&#9660;'.repeat(r)+' ':'')+RANK_NAMES[r].toUpperCase()+'</span></div>'+
+  html='<div class="row"><span class="nm">'+b.d.name+'</span><span style="color:'+(r>=5?'#ffb347':r>=3?'#ffd23a':'#e6edf2')+'">'+rankGlyph(r)+(r?' ':'')+RANK_NAMES[r].toUpperCase()+'</span></div>'+
    '<div class="bar"><i style="width:'+(pr*100)+'%;background:'+(r>=2?'#ffd23a':'#6dd6ff')+'"></i></div>'+
    '<div class="stats">'+tgtText(b.d)+'<br>KILLS '+b.kills+(nxt?' &mdash; '+(nxt-b.kills)+' to '+RANK_NAMES[r+1]:' &mdash; MAX RANK')+'<br>DMG '+Math.round(st.dmg)+' &nbsp;RATE '+st.rate.toFixed(2)+'/s &nbsp;RNG '+st.range.toFixed(1)+(b.k==='ts'&&r>0?'<br>Chains to '+r+' extra target(s)':'')+'</div>'+
    '<div class="acts"><button class="btn" data-a="sell">'+(armed?'CONFIRM SELL?':'Sell +$'+sellValue(b)+(PH?'':' [S]'))+'</button>'+(PH?'<button class="btn sq" data-a="close">&#10005;</button>':'')+'</div>';
@@ -3284,7 +3345,7 @@ function render(){
  const T=performance.now()/1000;
  {
   const nd=S.wave<TOTAL_WAVES&&S.wdirs?S.wdirs[S.wave]:[],pulse=.5+.5*Math.sin(T*7.5);
-  for(const key of ['A','B']){
+  for(const key of ROADKEYS){
    const act=nd.includes(key),sp0=posAt(PATHS[key],S.spawnD[key]+14);
    g.save();g.translate(sp0.x,sp0.y);g.rotate(sp0.ang);
    const bs=act?.35+.65*pulse:.2;
@@ -3401,7 +3462,7 @@ function renderRadar(){
  for(let r=m.y0;r<=m.y1;r++)for(let c=m.x0;c<=m.x1;c++){const i=r*COLS+c;
   g.fillStyle=pathCell[i]?'#3a3a1a':rockCell[i]?'#1d3a24':oreCell[i]?'#0f5a24':'#0a2610';
   g.fillRect(ox+(c-m.x0)*s,oy+(r-m.y0)*s,q,q)}
- for(const b of S.buildings){if(b.mount)continue;g.fillStyle=b.k==='cy'?'#ffd23a':b.rank>=3?'#ffd23a':b.rank?'#cfe8ff':'#4aa3ff';g.fillRect(ox+(b.c-m.x0)*s,oy+(b.r-m.y0)*s,Math.max(2,b.w*s),Math.max(2,b.h*s))}
+ for(const b of S.buildings){if(b.mount)continue;g.fillStyle=b.k==='cy'?'#ffd23a':b.rank>=5?'#ff8a2a':b.rank>=3?'#ffd23a':b.rank?'#cfe8ff':'#4aa3ff';g.fillRect(ox+(b.c-m.x0)*s,oy+(b.r-m.y0)*s,Math.max(2,b.w*s),Math.max(2,b.h*s))}
  g.fillStyle='#ff3a2a';for(const e of S.enemies){const sz=e.d.r>10?4:2;g.fillRect(ox+(e.x/TS-m.x0)*s-sz/2,oy+(e.y/TS-m.y0)*s-sz/2,sz,sz)}
  g.fillStyle='#ffd23a';for(const p of S.planes){if(p.crash)continue;g.fillRect(ox+(p.x/TS-m.x0)*s-2,oy+(p.y/TS-m.y0)*s-2,4,4)}for(const t of S.paras)g.fillRect(ox+(t.x/TS-m.x0)*s-3,oy+(t.y/TS-m.y0)*s-3,6,6);
  g.strokeStyle='rgba(120,200,150,.5)';g.lineWidth=1;g.strokeRect(ox-.5,oy-.5,mw*s+1,mh*s+1);
@@ -3727,7 +3788,7 @@ sell(b){S.sel=b;S.sellArm=1;S.sellArm=performance.now()-1;sellSel()},
  paraPlan,spawnPara,paraRoute,pickDropZone,dropCells,spawnTransport(n,wv){return spawnTransport({n:n||3,hm:1,bm:1,wv:wv||0})},
  spawnAir(k){return spawnPlane({k,hm:hpAir(Math.max(10,S.wave)),wv:0})},hurtPlane,hpAir,airEdge,
  win,lose, get GEN(){return GEN},get timers(){return TIMERS.size},askRestart,
- get seed(){return WORLD_SEED},get lanes(){return LANES},genWorld,regen(seed){restart(seed)},worldStats,
+ addKill,paraLandOk,MAX_RANK,RANK_NAMES, get seed(){return WORLD_SEED},get lanes(){return LANES},genWorld,regen(seed){restart(seed)},worldStats,
 };
 })();
 </script></body></html>
