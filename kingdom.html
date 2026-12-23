@@ -218,13 +218,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1e3619;font-family:
         <div class="sub">ROYAL REALM DEFENSE &bull; 40 WAVES</div>
         <h1>VALE OF THE CITADEL</h1>
         <div class="hero-row" id="heroRow"></div>
-        <p>Defend the <b>Grand Citadel</b> against goblin hordes, wolf riders, war trolls, and fire-breathing dragons winding down <b>three curvy valley roads (A, B, C)</b> toward the Royal Fountain Plaza! Every wave cleared <b>expands the realm</b>, unlocking fresh hills and curves.</p>
+        <p>Defend the central <b>Grand Citadel</b> against goblin hordes, wolf riders, war trolls, and fire-breathing dragons converging down <b>four curvy valley roads (A, B, C, D)</b> from every direction! Every wave cleared <b>expands the realm outward</b>, unlocking fresh hills and curves.</p>
         <div class="tips">
           <span><b>1–8 / Click</b> Build 8 fantasy towers &amp; Rangers</span>
           <span><b>Auto-Ranks</b> Kills level towers 5× (Rookie → Legend)</span>
           <span><b>Q / E / W</b> Free Meteor, Arcane Smite &amp; Griffins</span>
           <span><b>Click Keep</b> 4 Citadel rampart slots + Repair [R]</span>
-          <span><b>Click Props</b> Clear trees, ruins &amp; $500 Fountain</span>
+          <span><b>Click Props</b> Clear trees, ruins, wagons &amp; gold crystals</span>
           <span><b>N / Space</b> Call next wave early for bonus gold!</span>
         </div>
         <button class="cta" id="btnstart">DEFEND THE REALM</button>
@@ -349,12 +349,11 @@ function fbm(x, y) {
   return vnoise(x, y) * 0.55 + vnoise(x * 2.1, y * 2.1) * 0.3 + vnoise(x * 4.3, y * 4.3) * 0.15;
 }
 
-const BASE = { c: 30, r: 10, w: 3, h: 3 }; // Citadel at cols 30..32, rows 10..12
+const BASE = { c: 16, r: 10, w: 4, h: 4 }; // Grand Citadel dead-center at (18*TS, 12*TS) = (W/2, H/2)
 const BASE_CX = (BASE.c + BASE.w / 2) * TS;
 const BASE_CY = (BASE.r + BASE.h / 2) * TS;
-const SLOT_OFF = [[-36, -34], [36, -34], [-36, 30], [36, 30]]; // 4 Citadel corner rampart pads
-const RB = { c: 25, r: 11, x: 25.5 * TS, y: 11.5 * TS, R: 54 }; // Royal Fountain Plaza
-const ROADKEYS = ['A', 'B', 'C'];
+const SLOT_OFF = [[-38, -36], [38, -36], [-38, 32], [38, 32]]; // 4 Citadel corner rampart pads
+const ROADKEYS = ['A', 'B', 'C', 'D'];
 let WORLD_SEED = 1;
 
 /* ======================= DEFINITIONS ======================= */
@@ -471,7 +470,7 @@ const BOSSW = {
   25:[['mam',2],['kir',1]],
   30:[['marv',1],['mam',2]],
   35:[['kir',2],['marv',1]],
-  40:[['hov',3],['mam',2],['kir',2]],
+  40:[['hov',4],['mam',2],['kir',2]],
 };
 for (let i = 0; i < WAVES.length; i++) {
   if (BOSSW[i + 1]) WAVES[i] = BOSSW[i + 1].concat(WAVES[i]);
@@ -480,8 +479,8 @@ const SPAWN_INT = { hov:3.0, marv:12, kir:12, inf:0.68, bug:0.75, apc:1.7, tnk:2
 const SPAWN_DELAY = { hov:4, marv:10, kir:12, inf:0, bug:2.5, apc:6, tnk:8, mam:12, jet:6, bmb:13 };
 
 /* ======================= CATMULL-ROM WINDY ROADS ======================= */
-const PATHS = { A: null, B: null, C: null };
-const ROAD_CTRL = { A: [], B: [], C: [] };
+const PATHS = { A: null, B: null, C: null, D: null };
+const ROAD_CTRL = { A: [], B: [], C: [], D: [] };
 let pathCell = new Uint8Array(COLS * ROWS);
 let blocked = new Uint8Array(COLS * ROWS);
 let crystalCell = new Uint8Array(COLS * ROWS);
@@ -548,55 +547,60 @@ function buildWindyRoads(seed) {
   const R = mulberry((seed ^ 0x9e3779b9) >>> 0);
   const jit = (a, b) => a + R() * (b - a);
 
-  // Road A: Sweeping Northwest Valley S-curves -> NW of Fountain Plaza -> North Arc -> Citadel Gate
+  // 4 sweeping Catmull-Rom S-curve valley roads converging from NW, SW, NE, SE into the central Grand Citadel courtyard
+  // Road A: Northwest valley approach
   const ctrlA = [
-    [-2 * TS, jit(4.5, 7.0) * TS],
-    [3.5 * TS, jit(2.5, 4.5) * TS],
-    [8.0 * TS, jit(7.8, 9.6) * TS],
-    [13.0 * TS, jit(2.8, 4.8) * TS],
-    [18.2 * TS, jit(8.2, 9.6) * TS],
-    [22.4 * TS, 8.8 * TS],
-    [RB.x - RB.R * 0.85, RB.y - RB.R * 0.55],
-    [RB.x, RB.y - RB.R],
-    [RB.x + RB.R * 0.86, RB.y - RB.R * 0.48],
-    [RB.x + RB.R + 28, RB.y],
-    [BASE_CX - 34, BASE_CY],
+    [-2 * TS, jit(2.4, 4.4) * TS],
+    [3.2 * TS, jit(6.8, 8.6) * TS],
+    [7.8 * TS, jit(2.0, 3.8) * TS],
+    [11.8 * TS, jit(7.2, 8.6) * TS],
+    [14.8 * TS, 9.6 * TS],
+    [BASE_CX - 48, BASE_CY - 16],
+    [BASE_CX - 14, BASE_CY],
   ];
 
-  // Road B: Sweeping Southwest Meadow S-curves -> SW of Fountain Plaza -> South Arc -> Citadel Gate
+  // Road B: Southwest meadow approach
   const ctrlB = [
-    [-2 * TS, jit(16.5, 19.2) * TS],
-    [4.0 * TS, jit(19.5, 21.2) * TS],
-    [9.2 * TS, jit(13.8, 15.8) * TS],
-    [14.2 * TS, jit(19.2, 21.0) * TS],
-    [19.0 * TS, jit(14.0, 15.6) * TS],
-    [22.6 * TS, 14.2 * TS],
-    [RB.x - RB.R * 0.85, RB.y + RB.R * 0.55],
-    [RB.x, RB.y + RB.R],
-    [RB.x + RB.R * 0.86, RB.y + RB.R * 0.48],
-    [RB.x + RB.R + 28, RB.y],
-    [BASE_CX - 34, BASE_CY],
+    [-2 * TS, jit(19.4, 21.4) * TS],
+    [3.4 * TS, jit(15.2, 17.0) * TS],
+    [8.0 * TS, jit(20.0, 21.8) * TS],
+    [12.0 * TS, jit(15.2, 16.8) * TS],
+    [14.8 * TS, 14.4 * TS],
+    [BASE_CX - 48, BASE_CY + 16],
+    [BASE_CX - 14, BASE_CY],
   ];
 
-  // Road C: Sweeping Northern Highland S-curves -> NE of Fountain Plaza -> East Arc -> Citadel Gate
+  // Road C: Northeast highland approach
   const ctrlC = [
-    [jit(25.5, 29.5) * TS, -2 * TS],
-    [jit(29.8, 32.0) * TS, 2.8 * TS],
-    [jit(24.0, 26.2) * TS, 5.4 * TS],
-    [jit(27.8, 29.4) * TS, 7.6 * TS],
-    [RB.x + RB.R * 0.52, RB.y - RB.R * 0.85],
-    [RB.x + RB.R * 0.96, RB.y - RB.R * 0.28],
-    [RB.x + RB.R + 28, RB.y],
-    [BASE_CX - 34, BASE_CY],
+    [(COLS + 2) * TS, jit(2.4, 4.4) * TS],
+    [32.6 * TS, jit(6.8, 8.6) * TS],
+    [28.0 * TS, jit(2.0, 3.8) * TS],
+    [24.0 * TS, jit(7.2, 8.6) * TS],
+    [21.2 * TS, 9.6 * TS],
+    [BASE_CX + 48, BASE_CY - 16],
+    [BASE_CX + 14, BASE_CY],
+  ];
+
+  // Road D: Southeast woodland approach
+  const ctrlD = [
+    [(COLS + 2) * TS, jit(19.4, 21.4) * TS],
+    [32.4 * TS, jit(15.2, 17.0) * TS],
+    [27.8 * TS, jit(20.0, 21.8) * TS],
+    [23.8 * TS, jit(15.2, 16.8) * TS],
+    [21.2 * TS, 14.4 * TS],
+    [BASE_CX + 48, BASE_CY + 16],
+    [BASE_CX + 14, BASE_CY],
   ];
 
   ROAD_CTRL.A = ctrlA;
   ROAD_CTRL.B = ctrlB;
   ROAD_CTRL.C = ctrlC;
+  ROAD_CTRL.D = ctrlD;
 
   PATHS.A = buildSampledPath(catmullRom(ctrlA, 24));
   PATHS.B = buildSampledPath(catmullRom(ctrlB, 24));
   PATHS.C = buildSampledPath(catmullRom(ctrlC, 24));
+  PATHS.D = buildSampledPath(catmullRom(ctrlD, 24));
 
   // Mark road protection cells
   pathCell.fill(0);
@@ -612,15 +616,7 @@ function buildWindyRoads(seed) {
       }
     }
   }
-  // Fountain plaza ring is road; center 1x1 tile at RB.c, RB.r is the clearable fountain
-  for (let r = RB.r - 2; r <= RB.r + 2; r++) {
-    for (let c = RB.c - 2; c <= RB.c + 2; c++) {
-      if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue;
-      const d = Math.hypot((c + 0.5) * TS - RB.x, (r + 0.5) * TS - RB.y);
-      if (d < RB.R + 22 && !(c === RB.c && r === RB.r)) pathCell[r * COLS + c] = 1;
-    }
-  }
-  // Citadel footprint + gate approach
+  // Central Grand Citadel footprint + courtyard apron
   for (let r = BASE.r; r < BASE.r + BASE.h; r++) {
     for (let c = BASE.c; c < BASE.c + BASE.w; c++) {
       pathCell[r * COLS + c] = 1;
@@ -630,35 +626,33 @@ function buildWindyRoads(seed) {
 
 function buildLevels() {
   LEVELS = [];
-  // Start with eastern valley framed nicely (Citadel, Fountain, first winding bends of A, B, C)
-  let cur = { x0: 18, y0: 4, x1: COLS - 1, y1: 18 };
-  LEVELS.push({ ...cur });
+  // Radial outward expansion centered symmetrically on the Grand Citadel (center col 18, row 12)
+  const start = { x0: 9, x1: 26, y0: 5, y1: 18 };
+  LEVELS.push({ ...start });
   const STEPS = 32;
   for (let k = 1; k <= STEPS; k++) {
     const frac = k / STEPS;
-    const nx0 = Math.round(18 * (1 - frac));
-    const ny0 = Math.round(4 * (1 - frac));
-    const ny1 = Math.round(18 + (ROWS - 1 - 18) * frac);
-    cur = { x0: nx0, y0: ny0, x1: COLS - 1, y1: ny1 };
-    LEVELS.push({ ...cur });
+    const x0 = Math.round(start.x0 * (1 - frac));
+    const x1 = Math.round(start.x1 + (COLS - 1 - start.x1) * frac);
+    const y0 = Math.round(start.y0 * (1 - frac));
+    const y1 = Math.round(start.y1 + (ROWS - 1 - start.y1) * frac);
+    LEVELS.push({ x0, x1, y0, y1 });
   }
 }
 
 function spawnDistFor(key, map) {
   const P = PATHS[key];
-  const minX = map.x0 * TS - 20, minY = map.y0 * TS - 20, maxY = (map.y1 + 1) * TS + 20;
+  const minX = map.x0 * TS - 16, maxX = (map.x1 + 1) * TS + 16;
+  const minY = map.y0 * TS - 16, maxY = (map.y1 + 1) * TS + 16;
   for (const pt of P.pts) {
-    if (key === 'C') {
-      if (pt.y >= minY) return Math.max(0, pt.d - 28);
-    } else {
-      if (pt.x >= minX && pt.y >= minY && pt.y <= maxY) return Math.max(0, pt.d - 28);
+    if (pt.x >= minX && pt.x <= maxX && pt.y >= minY && pt.y <= maxY) {
+      return Math.max(0, pt.d - 24);
     }
   }
   return 0;
 }
 
 function featPrice(f) {
-  if (f.type === 'fountain') return 500;
   if (f.type === 'crystal') return 45;
   if (f.type === 'ruin' || f.type === 'wagon') return 55;
   return 35;
@@ -678,12 +672,8 @@ function syncFeatCells() {
 function buildFeatures(seed) {
   FEATS = [];
   crystalCell.fill(0);
-  // Royal Fountain in plaza center
-  FEATS.push({ id: 1, type: 'fountain', name: 'Royal Fountain', spr: 'fountain', c: RB.c, r: RB.r, w: 1, h: 1, cleared: false, scale: 1.55 });
-
   const R = mulberry((seed ^ 0x51ed270b) >>> 0);
   const used = new Uint8Array(COLS * ROWS);
-  used[RB.r * COLS + RB.c] = 1;
 
   const canAdd = (c, r) => {
     if (c < 1 || r < 1 || c >= COLS - 1 || r >= ROWS - 1) return false;
@@ -694,22 +684,21 @@ function buildFeatures(seed) {
   };
 
   const spec = [
-    ['oak',     'Lush Oak Tree',      'p_oak',     22, 1.32],
-    ['pine',    'Highland Pine',      'p_pine',    16, 1.28],
-    ['boulder', 'Mossy Boulders',     'p_boulder', 12, 1.18],
-    ['ruin',    'Ancient Ruin Arch',  'p_ruin',     7, 1.32],
+    ['oak',     'Lush Oak Tree',      'p_oak',     24, 1.32],
+    ['pine',    'Highland Pine',      'p_pine',    18, 1.28],
+    ['boulder', 'Mossy Boulders',     'p_boulder', 14, 1.18],
+    ['ruin',    'Ancient Ruin Arch',  'p_ruin',     8, 1.32],
     ['wagon',   'Merchant Wagon',     'p_wagon',    6, 1.24],
     ['crystal', 'Gold Crystal Vein',  'p_crystal',  8, 1.15],
   ];
 
-  let nextId = 2;
+  let nextId = 1;
   for (const [type, name, spr, count, scale] of spec) {
     let placed = 0;
     for (let att = 0; att < 600 && placed < count; att++) {
       const c = 1 + Math.floor(R() * (COLS - 2));
       const r = 1 + Math.floor(R() * (ROWS - 2));
       if (!canAdd(c, r)) continue;
-      // Keep a little breathing room around props
       let crowded = false;
       for (let dy = -1; dy <= 1 && !crowded; dy++)
         for (let dx = -1; dx <= 1; dx++)
@@ -813,49 +802,29 @@ function renderTerrain(seed) {
     }
   }
 
-  // 5. Royal Fountain Cobblestone Plaza
+  // 5. Central Grand Citadel Flagstone Courtyard Apron (all 4 roads terminate seamlessly here)
   bgX.save();
-  bgX.translate(RB.x, RB.y);
-  // Outer grassy shadow
-  bgX.fillStyle = 'rgba(30,60,20,0.38)';
-  bgX.beginPath(); bgX.arc(0, 3, RB.R + 25, 0, Math.PI * 2); bgX.fill();
-  // Stone curb
-  bgX.fillStyle = '#7b6d58';
-  bgX.beginPath(); bgX.arc(0, 0, RB.R + 21, 0, Math.PI * 2); bgX.fill();
-  // Warm flagstone ring
-  const rg = bgX.createRadialGradient(0, -10, 12, 0, 0, RB.R + 18);
-  rg.addColorStop(0, '#e3d5b8');
-  rg.addColorStop(0.65, '#cbb997');
-  rg.addColorStop(1, '#a99573');
-  bgX.fillStyle = rg;
-  bgX.beginPath(); bgX.arc(0, 0, RB.R + 17, 0, Math.PI * 2); bgX.fill();
-  // Radial flagstone joints
-  bgX.strokeStyle = 'rgba(92,75,54,0.35)';
+  bgX.translate(BASE_CX, BASE_CY + 4);
+  bgX.fillStyle = 'rgba(28,54,20,0.40)';
+  bgX.beginPath(); bgX.ellipse(0, 6, 92, 70, 0, 0, Math.PI * 2); bgX.fill();
+  bgX.fillStyle = '#756651';
+  bgX.beginPath(); bgX.ellipse(0, 0, 86, 65, 0, 0, Math.PI * 2); bgX.fill();
+  const cg = bgX.createRadialGradient(0, -10, 14, 0, 0, 84);
+  cg.addColorStop(0, '#e8dcc0');
+  cg.addColorStop(0.65, '#cbb996');
+  cg.addColorStop(1, '#a6926f');
+  bgX.fillStyle = cg;
+  bgX.beginPath(); bgX.ellipse(0, 0, 81, 61, 0, 0, Math.PI * 2); bgX.fill();
+  bgX.strokeStyle = 'rgba(88,70,48,0.34)';
   bgX.lineWidth = 1.4;
   for (let a = 0; a < 16; a++) {
     const ang = a * Math.PI / 8;
     bgX.beginPath();
-    bgX.moveTo(Math.cos(ang) * 26, Math.sin(ang) * 26);
-    bgX.lineTo(Math.cos(ang) * (RB.R + 16), Math.sin(ang) * (RB.R + 16));
+    bgX.moveTo(Math.cos(ang) * 32, Math.sin(ang) * 24);
+    bgX.lineTo(Math.cos(ang) * 80, Math.sin(ang) * 60);
     bgX.stroke();
   }
-  bgX.beginPath(); bgX.arc(0, 0, 38, 0, Math.PI * 2); bgX.stroke();
-  bgX.beginPath(); bgX.arc(0, 0, 56, 0, Math.PI * 2); bgX.stroke();
-  // Inner sanctuary circle
-  bgX.fillStyle = '#8b9e63';
-  bgX.beginPath(); bgX.arc(0, 0, 26, 0, Math.PI * 2); bgX.fill();
-  bgX.strokeStyle = '#6b5e4a'; bgX.lineWidth = 2.5;
-  bgX.beginPath(); bgX.arc(0, 0, 26, 0, Math.PI * 2); bgX.stroke();
-  bgX.restore();
-
-  // 6. Citadel Stone Courtyard Pad
-  bgX.save();
-  bgX.fillStyle = 'rgba(30,56,22,0.38)';
-  bgX.beginPath(); bgX.ellipse(BASE_CX, BASE_CY + 14, 78, 56, 0, 0, Math.PI * 2); bgX.fill();
-  bgX.fillStyle = '#bfb093';
-  bgX.strokeStyle = '#6d5e48';
-  bgX.lineWidth = 3;
-  bgX.beginPath(); bgX.ellipse(BASE_CX, BASE_CY + 8, 70, 50, 0, 0, Math.PI * 2); bgX.fill(); bgX.stroke();
+  bgX.beginPath(); bgX.ellipse(0, 0, 56, 42, 0, 0, Math.PI * 2); bgX.stroke();
   bgX.restore();
 
   // 7. Scattered Wildflowers (daisies, buttercups, lavender) off the roads
@@ -920,16 +889,17 @@ const view = { sx: 0, sy: 0, scale: 1, ox: 0, oy: 0, w: 800, h: 600, zoom: 1, pa
 
 function genWaveDirs(seed) {
   const R = mulberry((seed ^ 0x51ed270b) >>> 0), out = [];
-  let li = Math.floor(R() * 3);
-  const pairs = [['A','B'],['A','C'],['B','C']];
+  let li = Math.floor(R() * 4);
+  const pairs = [['A','B'],['C','D'],['A','C'],['B','D'],['A','D'],['B','C']];
+  const triples = [['A','B','C'],['A','B','D'],['A','C','D'],['B','C','D']];
   for (let w = 1; w <= TOTAL_WAVES; w++) {
     const boss = WAVES[w - 1].some(g => EDEF[g[0]].boss);
     let d;
-    if (boss || w === TOTAL_WAVES || w >= 24) d = ['A','B','C'];
-    else if (w <= 5) { if (R() >= 0.35) li = (li + 1 + Math.floor(R() * 2)) % 3; d = [ROADKEYS[li]]; }
-    else if (w >= 16) d = ['A','B','C'];
-    else if (w % 3 === 0) d = pairs[Math.floor(R() * 3)].slice();
-    else { li = (li + 1 + Math.floor(R() * 2)) % 3; d = [ROADKEYS[li]]; }
+    if (boss || w === TOTAL_WAVES || w >= 22) d = ['A','B','C','D'];
+    else if (w <= 4) { li = (li + 1 + Math.floor(R() * 3)) % 4; d = [ROADKEYS[li]]; }
+    else if (w >= 14) d = triples[Math.floor(R() * triples.length)].slice();
+    else if (w % 2 === 0) d = pairs[Math.floor(R() * pairs.length)].slice();
+    else { li = (li + 1 + Math.floor(R() * 3)) % 4; d = [ROADKEYS[li]]; }
     out.push(d);
   }
   return out;
@@ -1003,7 +973,7 @@ function newGame(seed) {
     base: null,
     winT: 0,
   };
-  S.spawnD = { A: spawnDistFor('A', S.map), B: spawnDistFor('B', S.map), C: spawnDistFor('C', S.map) };
+  S.spawnD = { A: spawnDistFor('A', S.map), B: spawnDistFor('B', S.map), C: spawnDistFor('C', S.map), D: spawnDistFor('D', S.map) };
   // Create Citadel base
   const base = {
     id: S.idNext++, k: 'cy', name: 'Grand Citadel',
@@ -1140,10 +1110,11 @@ function spawnEnemy(k, roadKey, startDist = null) {
   const mul = hpMul(Math.max(1, S.wave), k);
   const hp = Math.round(d.hp * mul);
   if (d.air) {
-    // Air units fly across from west/north toward Citadel
-    const fromN = roadKey === 'C';
-    const sx = fromN ? (20 + rnd() * 12) * TS : S.map.x0 * TS - 40;
-    const sy = fromN ? S.map.y0 * TS - 40 : (4 + rnd() * 15) * TS;
+    // Air units fly in from the quadrant of their assigned road (A=NW, B=SW, C=NE, D=SE) toward central Citadel
+    const fromE = roadKey === 'C' || roadKey === 'D';
+    const fromS = roadKey === 'B' || roadKey === 'D';
+    const sx = fromE ? (S.map.x1 + 1) * TS + 40 : S.map.x0 * TS - 40;
+    const sy = fromS ? (S.map.y1 - 2 - rnd() * 5) * TS : (S.map.y0 + 2 + rnd() * 5) * TS;
     const e = {
       id: S.idNext++, k, d, air: true,
       x: sx, y: sy, vx: 0, vy: 0, ang: Math.atan2(BASE_CY - sy, BASE_CX - sx),
@@ -1200,7 +1171,7 @@ function startWave(earlyBonus = false) {
     for (let i = 0; i < cnt; i++) {
       let rk;
       if (k === 'hov') {
-        rk = ROADKEYS[hovIdx % 3];
+        rk = ROADKEYS[hovIdx % 4];
         hovIdx++;
       } else {
         rk = dirs[i % dirs.length];
@@ -1222,7 +1193,7 @@ function growMap() {
   if (S.lvl < LEVELS.length - 1) {
     S.lvl++;
     S.map = { ...LEVELS[S.lvl] };
-    S.spawnD = { A: spawnDistFor('A', S.map), B: spawnDistFor('B', S.map), C: spawnDistFor('C', S.map) };
+    S.spawnD = { A: spawnDistFor('A', S.map), B: spawnDistFor('B', S.map), C: spawnDistFor('C', S.map), D: spawnDistFor('D', S.map) };
     toast('The Realm Expands! New winding roads unlocked!');
   }
 }
@@ -1259,7 +1230,7 @@ function fireSpecial(k, wx, wy) {
   } else if (k === 'air') {
     for (let i = 0; i < d.count; i++) {
       S.griffins.push({
-        x: BASE_CX + 80 + i * 38,
+        x: (S.map.x1 + 2) * TS + i * 44,
         y: 140 + i * 135 + (rnd() - 0.5) * 40,
         vx: -340, vy: (rnd() - 0.5) * 28,
         cd: 0.1 + i * 0.06, t: rnd() * 6, dmg: d.dmg,
@@ -1483,7 +1454,7 @@ function updateZeppelins(dt) {
     if (!z.dropped && z.x >= z.dropX) {
       z.dropped = true;
       for (let d = 0; d < z.drops; d++) {
-        const rk = ROADKEYS[d % 3];
+        const rk = ROADKEYS[d % 4];
         const P = PATHS[rk];
         const dropD = clamp(P.len * (0.45 + rnd() * 0.25), 0, P.len - 120);
         spawnEnemy('para', rk, dropD);
@@ -1738,7 +1709,7 @@ function render() {
     if (f.cleared) continue;
     drawList.push({ y: (f.r + 0.85) * TS, fn: () => {
       const fx = (f.c + 0.5) * TS, fy = (f.r + 0.62) * TS;
-      drawShadow(fx, fy + 4, TS * 0.44 * (f.type === 'fountain' ? 1.35 : 1), TS * 0.24 * (f.type === 'fountain' ? 1.35 : 1), 0.34);
+      drawShadow(fx, fy + 4, TS * 0.44, TS * 0.24, 0.34);
       if (S.selF === f) {
         ctx.strokeStyle = '#ffe46b'; ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.ellipse(fx, fy + 2, TS * 0.55, TS * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
@@ -1939,12 +1910,13 @@ function render() {
     ctx.restore();
   }
 
-  // 7. Realm Frontier Mist (outside active expanding map)
+  // 7. Realm Frontier Mist (outside radially expanding active realm on all 4 sides)
   const rx0 = m.x0 * TS, ry0 = m.y0 * TS, rx1 = (m.x1 + 1) * TS, ry1 = (m.y1 + 1) * TS;
   ctx.fillStyle = 'rgba(28,44,24,0.52)';
   if (rx0 > 0) ctx.fillRect(0, 0, rx0, H);
-  if (ry0 > 0) ctx.fillRect(rx0, 0, W - rx0, ry0);
-  if (ry1 < H) ctx.fillRect(rx0, ry1, W - rx0, H - ry1);
+  if (rx1 < W) ctx.fillRect(rx1, 0, W - rx1, H);
+  if (ry0 > 0) ctx.fillRect(rx0, 0, rx1 - rx0, ry0);
+  if (ry1 < H) ctx.fillRect(rx0, ry1, rx1 - rx0, H - ry1);
   ctx.strokeStyle = 'rgba(244,197,66,0.55)';
   ctx.lineWidth = 3;
   ctx.setLineDash([12, 8]);
